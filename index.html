@@ -4,10 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Pirate Invaders</title>
-    <!-- We'll use the Tailwind CSS library to make things look nice and responsive -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- A fun, pirate-y font from Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <!-- We'll use the Tailwind CSS library to make things look nice and responsive --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- A fun, pirate-y font from Google Fonts --><link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Pirata+One&display=swap" rel="stylesheet">
     <style>
@@ -47,26 +45,22 @@
 </head>
 <body class="flex flex-col items-center justify-center h-screen m-0 p-4">
 
-    <!-- Game Title and Score -->
-    <div class="text-center mb-4">
+    <!-- Game Title and Score --><div class="text-center mb-4">
         <h1 class="pirate-font text-4xl md:text-6xl text-yellow-300 tracking-wider">Pirate Invaders</h1>
         <p class="text-lg md:text-2xl">Hits: <span id="scoreEl">0</span></p>
     </div>
 
-    <!-- The Game Canvas -->
-    <div class="relative w-full max-w-2xl aspect-[4/3] rounded-lg">
+    <!-- The Game Canvas --><div class="relative w-full max-w-2xl aspect-[4/3] rounded-lg">
         <canvas id="gameCanvas"></canvas>
         
-        <!-- Game Over / Start Screen -->
-        <div id="modalEl" class="absolute inset-0 bg-black bg-opacity-70 flex-col items-center justify-center text-center hidden">
+        <!-- Game Over / Start Screen --><div id="modalEl" class="absolute inset-0 bg-black bg-opacity-70 flex-col items-center justify-center text-center hidden">
             <h2 id="modalScore" class="creepster-font text-5xl md:text-8xl text-white">0</h2>
             <p class="text-xl md:text-2xl text-gray-300 mb-6">Hits</p>
             <button id="startButton" class="pirate-font text-2xl md:text-3xl bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-3 px-8 rounded-lg shadow-lg transition duration-300">Start Game</button>
         </div>
     </div>
 
-    <!-- On-screen controls for mobile -->
-    <div id="mobileControls" class="flex justify-between w-full max-w-2xl mt-4 lg:hidden">
+    <!-- On-screen controls for mobile --><div id="mobileControls" class="flex justify-between w-full max-w-2xl mt-4 lg:hidden">
         <button id="moveLeftBtn" class="control-button text-3xl font-bold w-20 h-20 rounded-full">◀</button>
         <button id="shootBtn" class="control-button text-2xl font-bold w-24 h-24 rounded-full">FIRE!</button>
         <button id="moveRightBtn" class="control-button text-3xl font-bold w-20 h-20 rounded-full">▶</button>
@@ -96,14 +90,15 @@
         // Player's Ship
         class Player {
             constructor() {
-                this.width = 50;
-                this.height = 50;
+                this.width = 40; // Smaller width
+                this.height = 40; // Smaller height
                 this.x = (canvas.width - this.width) / 2;
                 this.y = canvas.height - this.height - 10;
                 this.speed = 7;
                 this.velocity = { x: 0 };
-                this.emoji = '🏴‍☠️';
-                this.fontSize = 45;
+                this.emoji = '🛥️'; // New, smaller, black boat icon
+                this.fontSize = 35; // Adjusted font size for smaller icon
+                this.powerUp = null;
             }
 
             draw() {
@@ -172,17 +167,17 @@
             }
         }
 
-        // Power-up balloon
+        // Power-up or Lethal balloon
         class PowerUp {
-            constructor(x, y, velocity) {
+            constructor(x, y, velocity, type) { // Added type parameter
                 this.width = 40;
                 this.height = 40;
                 this.x = x;
                 this.y = y;
                 this.velocity = velocity;
-                this.emoji = '🎈';
+                this.type = type; // 'multiShot' or 'lethal'
+                this.emoji = (type === 'multiShot') ? '🎈' : '⚫'; // Different emojis based on type
                 this.fontSize = 35;
-                this.type = 'multiShot'; // We can add more types later
             }
 
             draw() {
@@ -204,7 +199,8 @@
         let enemies;
         let powerUps;
         let spawnInterval;
-        let powerUpInterval;
+        let powerUpSpawnInterval; // For the regular power-up balloon
+        let lethalBalloonSpawnInterval; // For the lethal balloon
 
         // Initialize or reset the game state
         function init() {
@@ -218,13 +214,17 @@
             modalScore.innerHTML = 0;
             modalEl.style.display = 'none';
 
-            // Clear any existing spawn interval
+            // Clear any existing spawn intervals
             if (spawnInterval) clearInterval(spawnInterval);
-            if (powerUpInterval) clearInterval(powerUpInterval);
+            if (powerUpSpawnInterval) clearInterval(powerUpSpawnInterval);
+            if (lethalBalloonSpawnInterval) clearInterval(lethalBalloonSpawnInterval);
+
             // Start spawning enemies
             spawnInterval = setInterval(spawnEnemies, 1200);
             // Start spawning power-ups less frequently
-            powerUpInterval = setInterval(spawnPowerUps, 10000); 
+            powerUpSpawnInterval = setInterval(() => spawnPowerUps('multiShot'), 10000); 
+            // Start spawning lethal balloons even less frequently (e.g., every 20-30 seconds)
+            lethalBalloonSpawnInterval = setInterval(() => spawnPowerUps('lethal'), 25000 + Math.random() * 5000); // 25-30 seconds
         }
 
         // Function to create new enemies
@@ -237,14 +237,17 @@
             enemies.push(new Enemy(x, y, velocity));
         }
 
-        // Function to create new power-ups
-        function spawnPowerUps() {
+        // Function to create new power-ups (now with a type parameter)
+        function spawnPowerUps(type) {
+            // Ensure only one of each type is on screen at a time (or adjust logic as desired)
+            if (powerUps.some(p => p.type === type)) return;
+
             const x = Math.random() * (canvas.width - 40);
             const y = -40; // Start just above the screen
             const speed = 1.5;
             const velocity = { y: speed };
 
-            powerUps.push(new PowerUp(x, y, velocity));
+            powerUps.push(new PowerUp(x, y, velocity, type));
         }
         
         // The main game loop
@@ -264,27 +267,34 @@
                 }
             });
 
-            // Update and manage power-ups
+            // Update and manage power-ups and lethal balloons
             powerUps.forEach((powerUp, powerUpIndex) => {
                 powerUp.update();
 
                 // Check for collision with player
-                const distPlayer = Math.hypot(player.x - powerUp.x, player.y - powerUp.y);
-                if (distPlayer - powerUp.width / 2 - player.width / 2 < 1) {
-                    // Activate power-up
+                // Using a simple rectangle collision check here due to emoji size differences
+                if (player.x < powerUp.x + powerUp.width &&
+                    player.x + player.width > powerUp.x &&
+                    player.y < powerUp.y + powerUp.height &&
+                    player.y + player.height > powerUp.y) 
+                {
                     if (powerUp.type === 'multiShot') {
                         player.powerUp = 'multiShot';
                         // Power-up lasts for 5 seconds
                         setTimeout(() => {
                             player.powerUp = null;
                         }, 5000);
+                    } else if (powerUp.type === 'lethal') {
+                        // Game over if it's the lethal balloon
+                        endGame();
+                        return; // Stop further processing for this frame as game has ended
                     }
-                    // Remove the power-up from the screen
+                    // Remove the power-up/lethal balloon from the screen
                     setTimeout(() => powerUps.splice(powerUpIndex, 1), 0);
                 }
 
 
-                // Remove power-ups that go off-screen
+                // Remove power-ups/lethal balloons that go off-screen
                 if (powerUp.y > canvas.height) {
                     setTimeout(() => powerUps.splice(powerUpIndex, 1), 0);
                 }
@@ -295,8 +305,11 @@
                 enemy.update();
 
                 // Check for collision with player (Game Over)
-                const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-                if (distPlayer - enemy.width / 2 - player.width / 2 < 1) {
+                 // Using a simple rectangle collision check here due to emoji size differences
+                if (player.x < enemy.x + enemy.width &&
+                    player.x + player.width > enemy.x &&
+                    player.y < enemy.y + enemy.height &&
+                    player.y + player.height > enemy.y) {
                     endGame();
                 }
 
@@ -311,8 +324,12 @@
                         
                         // Remove enemy and projectile
                         setTimeout(() => {
-                            enemies.splice(enemyIndex, 1);
-                            projectiles.splice(projIndex, 1);
+                            if(enemies[enemyIndex] === enemy) { // Check if it's still the same enemy
+                                enemies.splice(enemyIndex, 1);
+                            }
+                            if(projectiles[projIndex] === projectile) { // Check if it's still the same projectile
+                                projectiles.splice(projIndex, 1);
+                            }
                         }, 0);
                     }
                 });
@@ -328,7 +345,8 @@
             gameActive = false;
             cancelAnimationFrame(animationId);
             clearInterval(spawnInterval); // Stop new enemies
-            clearInterval(powerUpInterval); // Stop new powerups
+            clearInterval(powerUpSpawnInterval); // Stop new powerups
+            clearInterval(lethalBalloonSpawnInterval); // Stop new lethal balloons
             modalScore.innerHTML = score;
             modalEl.style.display = 'flex';
         }
@@ -355,15 +373,7 @@
                     player.velocity.x = player.speed;
                     break;
                 case ' ': // Space bar
-                    if (player.powerUp === 'multiShot') {
-                        // Angled shots
-                        projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: -2, y: -7}));
-                        projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
-                        projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 2, y: -7}));
-                    } else {
-                        // Normal shot
-                        projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
-                    }
+                    handleShoot();
                     break;
             }
         });
@@ -383,14 +393,27 @@
             }
         });
 
+        // Function to handle shooting (used by both keyboard and touch)
+        function handleShoot() {
+            if (!gameActive) return;
+            if (player.powerUp === 'multiShot') {
+                // Angled shots
+                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: -2, y: -7}));
+                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
+                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 2, y: -7}));
+            } else {
+                // Normal shot
+                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
+            }
+        }
+
         // Mobile touch controls
-        let leftInterval, rightInterval;
         const startMoving = (direction) => {
             if (!gameActive) return;
             if (direction === 'left') {
-                 player.velocity.x = -player.speed;
+                player.velocity.x = -player.speed;
             } else {
-                 player.velocity.x = player.speed;
+                player.velocity.x = player.speed;
             }
         };
 
@@ -405,16 +428,7 @@
         moveLeftBtn.addEventListener('touchcancel', stopMoving);
         moveRightBtn.addEventListener('touchcancel', stopMoving);
         
-        shootBtn.addEventListener('touchstart', () => {
-            if (!gameActive) return;
-            if (player.powerUp === 'multiShot') {
-                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: -2, y: -7}));
-                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
-                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 2, y: -7}));
-            } else {
-                projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
-            }
-        });
+        shootBtn.addEventListener('touchstart', handleShoot);
 
         // Start button
         startButton.addEventListener('click', () => {
