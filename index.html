@@ -47,7 +47,10 @@
 
     <!-- Game Title and Score --><div class="text-center mb-4">
         <h1 class="pirate-font text-4xl md:text-6xl text-yellow-300 tracking-wider">Pirate Invaders</h1>
-        <p class="text-lg md:text-2xl">Hits: <span id="scoreEl">0</span></p>
+        <div class="flex justify-center items-center space-x-8">
+            <p class="text-lg md:text-2xl">Hits: <span id="scoreEl">0</span></p>
+            <p class="text-lg md:text-2xl">Lives: <span id="livesEl"></span></p>
+        </div>
     </div>
 
     <!-- The Game Canvas --><div class="relative w-full max-w-2xl aspect-[4/3] rounded-lg">
@@ -72,6 +75,7 @@
         const ctx = canvas.getContext('2d');
 
         const scoreEl = document.getElementById('scoreEl');
+        const livesEl = document.getElementById('livesEl');
         const modalEl = document.getElementById('modalEl');
         const modalScore = document.getElementById('modalScore');
         const startButton = document.getElementById('startButton');
@@ -99,6 +103,7 @@
                 this.emoji = '🛥️'; // New, smaller, black boat icon
                 this.fontSize = 35; // Adjusted font size for smaller icon
                 this.powerUp = null;
+                this.lives = 3; // Player starts with 3 lives
             }
 
             draw() {
@@ -211,6 +216,7 @@
             powerUps = [];
             score = 0;
             scoreEl.innerHTML = 0;
+            livesEl.innerHTML = '❤️'.repeat(player.lives); // Update lives display on start
             modalScore.innerHTML = 0;
             modalEl.style.display = 'none';
 
@@ -304,13 +310,23 @@
             enemies.forEach((enemy, enemyIndex) => {
                 enemy.update();
 
-                // Check for collision with player (Game Over)
-                 // Using a simple rectangle collision check here due to emoji size differences
+                // Check for collision with player
                 if (player.x < enemy.x + enemy.width &&
                     player.x + player.width > enemy.x &&
                     player.y < enemy.y + enemy.height &&
                     player.y + player.height > enemy.y) {
-                    endGame();
+                    
+                    // Remove the enemy that hit the player
+                    setTimeout(() => enemies.splice(enemyIndex, 1), 0);
+                    
+                    // Decrement lives
+                    player.lives--;
+                    livesEl.innerHTML = '❤️'.repeat(Math.max(0, player.lives)); // Update UI, prevent negative hearts
+
+                    // Check for game over
+                    if (player.lives <= 0) {
+                        endGame();
+                    }
                 }
 
                 // Check for collision with projectiles
@@ -324,10 +340,10 @@
                         
                         // Remove enemy and projectile
                         setTimeout(() => {
-                            if(enemies[enemyIndex] === enemy) { // Check if it's still the same enemy
+                            if(enemies[enemyIndex] === enemy) { 
                                 enemies.splice(enemyIndex, 1);
                             }
-                            if(projectiles[projIndex] === projectile) { // Check if it's still the same projectile
+                            if(projectiles[projIndex] === projectile) {
                                 projectiles.splice(projIndex, 1);
                             }
                         }, 0);
