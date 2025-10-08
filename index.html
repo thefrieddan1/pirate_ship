@@ -172,7 +172,7 @@
             }
         }
 
-        // Power-up or Lethal balloon
+        // Power-up, Heal, or Lethal balloon
         class PowerUp {
             constructor(x, y, velocity, type) { // Added type parameter
                 this.width = 40;
@@ -180,9 +180,17 @@
                 this.x = x;
                 this.y = y;
                 this.velocity = velocity;
-                this.type = type; // 'multiShot' or 'lethal'
-                this.emoji = (type === 'multiShot') ? '🎈' : '⚫'; // Different emojis based on type
+                this.type = type; // 'multiShot', 'lethal', or 'heal'
                 this.fontSize = 35;
+                
+                // Set emoji based on type
+                if (type === 'multiShot') {
+                    this.emoji = '🎈'; // Red balloon for power-up
+                } else if (type === 'lethal') {
+                    this.emoji = '⚫'; // Black circle for lethal
+                } else { // heal
+                    this.emoji = '🔵'; // Blue circle for heal
+                }
             }
 
             draw() {
@@ -204,8 +212,9 @@
         let enemies;
         let powerUps;
         let spawnInterval;
-        let powerUpSpawnInterval; // For the regular power-up balloon
-        let lethalBalloonSpawnInterval; // For the lethal balloon
+        let powerUpSpawnInterval;
+        let lethalBalloonSpawnInterval;
+        let healBalloonSpawnInterval; // Interval for the new heal balloon
 
         // Initialize or reset the game state
         function init() {
@@ -216,7 +225,7 @@
             powerUps = [];
             score = 0;
             scoreEl.innerHTML = 0;
-            livesEl.innerHTML = '❤️'.repeat(player.lives); // Update lives display on start
+            livesEl.innerHTML = '❤️'.repeat(player.lives);
             modalScore.innerHTML = 0;
             modalEl.style.display = 'none';
 
@@ -224,61 +233,62 @@
             if (spawnInterval) clearInterval(spawnInterval);
             if (powerUpSpawnInterval) clearInterval(powerUpSpawnInterval);
             if (lethalBalloonSpawnInterval) clearInterval(lethalBalloonSpawnInterval);
+            if (healBalloonSpawnInterval) clearInterval(healBalloonSpawnInterval);
 
             // Start spawning enemies
             spawnInterval = setInterval(spawnEnemies, 1200);
-            // Start spawning power-ups less frequently
+            // Start spawning power-ups
             powerUpSpawnInterval = setInterval(() => spawnPowerUps('multiShot'), 10000); 
-            // Start spawning lethal balloons even less frequently (e.g., every 20-30 seconds)
+            // Start spawning heal balloons
+            healBalloonSpawnInterval = setInterval(() => spawnPowerUps('heal'), 18000 + Math.random() * 5000); // 18-23 seconds
+            // Start spawning lethal balloons
             lethalBalloonSpawnInterval = setInterval(() => spawnPowerUps('lethal'), 25000 + Math.random() * 5000); // 25-30 seconds
         }
 
         // Function to create new enemies
         function spawnEnemies() {
+            if (!gameActive) return;
             const x = Math.random() * (canvas.width - 50);
-            const y = -50; // Start just above the screen
-            const speed = 1 + Math.random(); // Random speed
+            const y = -50;
+            const speed = 1 + Math.random();
             const velocity = { y: speed };
-            
             enemies.push(new Enemy(x, y, velocity));
         }
 
-        // Function to create new power-ups (now with a type parameter)
+        // Function to create new power-ups
         function spawnPowerUps(type) {
-            // Ensure only one of each type is on screen at a time (or adjust logic as desired)
+            if (!gameActive) return;
+            // Prevent duplicates of the same type on screen
             if (powerUps.some(p => p.type === type)) return;
 
             const x = Math.random() * (canvas.width - 40);
-            const y = -40; // Start just above the screen
+            const y = -40;
             const speed = 1.5;
             const velocity = { y: speed };
-
             powerUps.push(new PowerUp(x, y, velocity, type));
         }
         
         // The main game loop
         function animate() {
+            if (!gameActive) return;
             animationId = requestAnimationFrame(animate);
-            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear the screen
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
             
             player.update();
             
-            // Update and manage projectiles
+            // Manage projectiles
             projectiles.forEach((projectile, projIndex) => {
                 projectile.update();
-                
-                // Remove projectiles that go off-screen
                 if (projectile.y + projectile.radius < 0) {
                     setTimeout(() => projectiles.splice(projIndex, 1), 0);
                 }
             });
 
-            // Update and manage power-ups and lethal balloons
+            // Manage power-ups (all types)
             powerUps.forEach((powerUp, powerUpIndex) => {
                 powerUp.update();
 
-                // Check for collision with player
-                // Using a simple rectangle collision check here due to emoji size differences
+                // Collision with player
                 if (player.x < powerUp.x + powerUp.width &&
                     player.x + player.width > powerUp.x &&
                     player.y < powerUp.y + powerUp.height &&
@@ -286,71 +296,63 @@
                 {
                     if (powerUp.type === 'multiShot') {
                         player.powerUp = 'multiShot';
-                        // Power-up lasts for 5 seconds
-                        setTimeout(() => {
-                            player.powerUp = null;
-                        }, 5000);
+                        setTimeout(() => { player.powerUp = null; }, 5000);
                     } else if (powerUp.type === 'lethal') {
-                        // Game over if it's the lethal balloon
                         endGame();
-                        return; // Stop further processing for this frame as game has ended
+                        return;
+                    } else if (powerUp.type === 'heal') {
+                        if (player.lives < 3) { // Max 3 lives
+                            player.lives++;
+                            livesEl.innerHTML = '❤️'.repeat(player.lives);
+                        }
                     }
-                    // Remove the power-up/lethal balloon from the screen
                     setTimeout(() => powerUps.splice(powerUpIndex, 1), 0);
                 }
 
-
-                // Remove power-ups/lethal balloons that go off-screen
+                // Remove if off-screen
                 if (powerUp.y > canvas.height) {
                     setTimeout(() => powerUps.splice(powerUpIndex, 1), 0);
                 }
             });
 
-            // Update and manage enemies
+            // Manage enemies
             enemies.forEach((enemy, enemyIndex) => {
                 enemy.update();
 
-                // Check for collision with player
+                // Collision with player
                 if (player.x < enemy.x + enemy.width &&
                     player.x + player.width > enemy.x &&
                     player.y < enemy.y + enemy.height &&
                     player.y + player.height > enemy.y) {
                     
-                    // Remove the enemy that hit the player
                     setTimeout(() => enemies.splice(enemyIndex, 1), 0);
-                    
-                    // Decrement lives
                     player.lives--;
-                    livesEl.innerHTML = '❤️'.repeat(Math.max(0, player.lives)); // Update UI, prevent negative hearts
+                    livesEl.innerHTML = '❤️'.repeat(Math.max(0, player.lives));
 
-                    // Check for game over
                     if (player.lives <= 0) {
                         endGame();
                     }
                 }
 
-                // Check for collision with projectiles
+                // Collision with projectiles
                 projectiles.forEach((projectile, projIndex) => {
                     const dist = Math.hypot(projectile.x - (enemy.x + enemy.width / 2), projectile.y - (enemy.y + enemy.height / 2));
                     
                     if (dist - enemy.width / 2 - projectile.radius < 1) {
-                        // HIT!
                         score++;
                         scoreEl.innerHTML = score;
-                        
-                        // Remove enemy and projectile
                         setTimeout(() => {
-                            if(enemies[enemyIndex] === enemy) { 
-                                enemies.splice(enemyIndex, 1);
+                            if(enemies.includes(enemy)) {
+                                enemies.splice(enemies.indexOf(enemy), 1);
                             }
-                            if(projectiles[projIndex] === projectile) {
-                                projectiles.splice(projIndex, 1);
+                            if(projectiles.includes(projectile)) {
+                                projectiles.splice(projectiles.indexOf(projectile), 1);
                             }
                         }, 0);
                     }
                 });
 
-                // Remove enemies that go off-screen
+                // Remove if off-screen
                 if (enemy.y > canvas.height) {
                     setTimeout(() => enemies.splice(enemyIndex, 1), 0);
                 }
@@ -360,16 +362,15 @@
         function endGame() {
             gameActive = false;
             cancelAnimationFrame(animationId);
-            clearInterval(spawnInterval); // Stop new enemies
-            clearInterval(powerUpSpawnInterval); // Stop new powerups
-            clearInterval(lethalBalloonSpawnInterval); // Stop new lethal balloons
+            clearInterval(spawnInterval);
+            clearInterval(powerUpSpawnInterval);
+            clearInterval(lethalBalloonSpawnInterval);
+            clearInterval(healBalloonSpawnInterval); // Stop heal balloon spawner
             modalScore.innerHTML = score;
             modalEl.style.display = 'flex';
         }
 
         // --- EVENT LISTENERS ---
-
-        // Keyboard controls
         const keys = {
             left: { pressed: false },
             right: { pressed: false }
@@ -378,17 +379,15 @@
         window.addEventListener('keydown', (e) => {
             if (!gameActive) return;
             switch (e.key) {
-                case 'ArrowLeft':
-                case 'a':
+                case 'ArrowLeft': case 'a':
                     keys.left.pressed = true;
                     player.velocity.x = -player.speed;
                     break;
-                case 'ArrowRight':
-                case 'd':
+                case 'ArrowRight': case 'd':
                     keys.right.pressed = true;
                     player.velocity.x = player.speed;
                     break;
-                case ' ': // Space bar
+                case ' ':
                     handleShoot();
                     break;
             }
@@ -396,46 +395,34 @@
         
         window.addEventListener('keyup', (e) => {
             switch (e.key) {
-                case 'ArrowLeft':
-                case 'a':
+                case 'ArrowLeft': case 'a':
                     keys.left.pressed = false;
                     if (!keys.right.pressed) player.velocity.x = 0;
                     break;
-                case 'ArrowRight':
-                case 'd':
+                case 'ArrowRight': case 'd':
                     keys.right.pressed = false;
                     if (!keys.left.pressed) player.velocity.x = 0;
                     break;
             }
         });
 
-        // Function to handle shooting (used by both keyboard and touch)
         function handleShoot() {
             if (!gameActive) return;
             if (player.powerUp === 'multiShot') {
-                // Angled shots
                 projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: -2, y: -7}));
                 projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
                 projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 2, y: -7}));
             } else {
-                // Normal shot
                 projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
             }
         }
 
-        // Mobile touch controls
         const startMoving = (direction) => {
             if (!gameActive) return;
-            if (direction === 'left') {
-                player.velocity.x = -player.speed;
-            } else {
-                player.velocity.x = player.speed;
-            }
+            player.velocity.x = (direction === 'left') ? -player.speed : player.speed;
         };
 
-        const stopMoving = () => {
-             player.velocity.x = 0;
-        };
+        const stopMoving = () => { player.velocity.x = 0; };
 
         moveLeftBtn.addEventListener('touchstart', () => startMoving('left'));
         moveRightBtn.addEventListener('touchstart', () => startMoving('right'));
@@ -443,28 +430,18 @@
         moveRightBtn.addEventListener('touchend', stopMoving);
         moveLeftBtn.addEventListener('touchcancel', stopMoving);
         moveRightBtn.addEventListener('touchcancel', stopMoving);
-        
         shootBtn.addEventListener('touchstart', handleShoot);
+        startButton.addEventListener('click', () => { init(); animate(); });
 
-        // Start button
-        startButton.addEventListener('click', () => {
-            init();
-            animate();
-        });
-
-        // --- RESIZING ---
         function resizeCanvas() {
             const container = canvas.parentElement;
             const size = Math.min(container.clientWidth, container.clientHeight * (4/3));
             canvas.width = size;
             canvas.height = size * (3/4);
-            
-            // Restart game if it was active to adjust object positions
             if(gameActive) {
                 endGame();
                 modalScore.innerHTML = 'Resized!';
             } else if (player) {
-                // If game is not active but has started before, re-center player
                 player.x = (canvas.width - player.width) / 2;
                 player.y = canvas.height - player.height - 10;
                 ctx.clearRect(0,0,canvas.width, canvas.height);
@@ -472,15 +449,12 @@
             }
         }
 
-        // Initial setup
         window.addEventListener('resize', resizeCanvas);
-        // Set the initial state on page load
         window.addEventListener('load', () => {
             resizeCanvas();
             modalScore.innerHTML = 'Ready?';
             modalEl.style.display = 'flex';
         });
-
     </script>
 </body>
 </html>
