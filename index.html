@@ -69,7 +69,7 @@
         </div>
     </div>
 
-    <!-- On-screen controls for mobile --><div id="mobileControls" class="flex justify-between w-full max-w-2xl mt-4 lg:hidden">
+    <!-- On-screen controls for mobile --><div id="mobileControls" class="flex justify-between w-full max-w-2xl mt-4 lg-hidden">
         <button id="moveLeftBtn" class="control-button text-3xl font-bold w-20 h-20 rounded-full">◀</button>
         <button id="shootBtn" class="control-button text-2xl font-bold w-24 h-24 rounded-full">FIRE!</button>
         <button id="moveRightBtn" class="control-button text-3xl font-bold w-20 h-20 rounded-full">▶</button>
@@ -178,6 +178,38 @@
             }
         }
 
+        // The Boss Ship
+        class Boss {
+            constructor(x, y, velocity) {
+                this.width = 80;
+                this.height = 80;
+                this.x = x;
+                this.y = y;
+                this.velocity = velocity;
+                this.emoji = '☠️';
+                this.fontSize = 70;
+                this.health = 10; // Boss requires 10 hits
+            }
+
+            draw() {
+                ctx.font = `${this.fontSize}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, this.x + this.width / 2, this.y + this.height/2);
+
+                // Draw health bar
+                ctx.fillStyle = 'red';
+                ctx.fillRect(this.x, this.y - 15, this.width, 10);
+                ctx.fillStyle = 'lime';
+                ctx.fillRect(this.x, this.y - 15, this.width * (this.health / 5), 10);
+            }
+
+            update() {
+                this.draw();
+                this.y += this.velocity.y;
+            }
+        }
+
         // Power-up, Heal, or Lethal balloon
         class PowerUp {
             constructor(x, y, velocity, type) { // Added type parameter
@@ -217,10 +249,14 @@
         let projectiles;
         let enemies;
         let powerUps;
+        let boss = null; // Holds the boss object
+        let bossActive = false;
+        let lastBossScore = 0;
+
         let spawnInterval;
         let powerUpSpawnInterval;
         let lethalBalloonSpawnInterval;
-        let healBalloonSpawnInterval; // Interval for the new heal balloon
+        let healBalloonSpawnInterval;
 
         // Initialize or reset the game state
         function init() {
@@ -229,6 +265,9 @@
             projectiles = [];
             enemies = [];
             powerUps = [];
+            boss = null;
+            bossActive = false;
+            lastBossScore = 0;
             score = 0;
             scoreEl.innerHTML = 0;
             livesEl.innerHTML = '❤️'.repeat(player.lives);
@@ -241,37 +280,35 @@
             if (lethalBalloonSpawnInterval) clearInterval(lethalBalloonSpawnInterval);
             if (healBalloonSpawnInterval) clearInterval(healBalloonSpawnInterval);
 
-            // Start spawning enemies
+            // Start spawning
             spawnInterval = setInterval(spawnEnemies, 1200);
-            // Start spawning power-ups
             powerUpSpawnInterval = setInterval(() => spawnPowerUps('multiShot'), 10000); 
-            // Start spawning heal balloons
-            healBalloonSpawnInterval = setInterval(() => spawnPowerUps('heal'), 18000 + Math.random() * 5000); // 18-23 seconds
-            // Start spawning lethal balloons
-            lethalBalloonSpawnInterval = setInterval(() => spawnPowerUps('lethal'), 25000 + Math.random() * 5000); // 25-30 seconds
+            healBalloonSpawnInterval = setInterval(() => spawnPowerUps('heal'), 18000 + Math.random() * 5000);
+            lethalBalloonSpawnInterval = setInterval(() => spawnPowerUps('lethal'), 25000 + Math.random() * 5000);
         }
 
-        // Function to create new enemies
+        // Functions to create new game objects
         function spawnEnemies() {
             if (!gameActive) return;
             const x = Math.random() * (canvas.width - 50);
             const y = -50;
             const speed = 1 + Math.random();
-            const velocity = { y: speed };
-            enemies.push(new Enemy(x, y, velocity));
+            enemies.push(new Enemy(x, y, { y: speed }));
         }
 
-        // Function to create new power-ups
         function spawnPowerUps(type) {
-            if (!gameActive) return;
-            // Prevent duplicates of the same type on screen
-            if (powerUps.some(p => p.type === type)) return;
-
+            if (!gameActive || powerUps.some(p => p.type === type)) return;
             const x = Math.random() * (canvas.width - 40);
             const y = -40;
-            const speed = 1.5;
-            const velocity = { y: speed };
-            powerUps.push(new PowerUp(x, y, velocity, type));
+            powerUps.push(new PowerUp(x, y, { y: 1.5 }, type));
+        }
+
+        function spawnBoss() {
+            bossActive = true;
+            clearInterval(spawnInterval); // Stop regular enemies
+            const x = (canvas.width - 80) / 2;
+            const y = -80;
+            boss = new Boss(x, y, { y: 0.5 }); // Boss moves slower
         }
         
         // The main game loop
@@ -281,6 +318,12 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             
             player.update();
+
+            // Boss spawn check
+            if (score > 0 && score % 100 === 0 && score !== lastBossScore && !bossActive) {
+                lastBossScore = score;
+                spawnBoss();
+            }
             
             // Manage projectiles
             projectiles.forEach((projectile, projIndex) => {
@@ -293,13 +336,7 @@
             // Manage power-ups (all types)
             powerUps.forEach((powerUp, powerUpIndex) => {
                 powerUp.update();
-
-                // Collision with player
-                if (player.x < powerUp.x + powerUp.width &&
-                    player.x + player.width > powerUp.x &&
-                    player.y < powerUp.y + powerUp.height &&
-                    player.y + player.height > powerUp.y) 
-                {
+                if (player.x < powerUp.x + powerUp.width && player.x + player.width > powerUp.x && player.y < powerUp.y + powerUp.height && player.y + player.height > powerUp.y) {
                     if (powerUp.type === 'multiShot') {
                         player.powerUp = 'multiShot';
                         setTimeout(() => { player.powerUp = null; }, 5000);
@@ -307,15 +344,13 @@
                         endGame();
                         return;
                     } else if (powerUp.type === 'heal') {
-                        if (player.lives < 3) { // Max 3 lives
+                        if (player.lives < 3) {
                             player.lives++;
                             livesEl.innerHTML = '❤️'.repeat(player.lives);
                         }
                     }
                     setTimeout(() => powerUps.splice(powerUpIndex, 1), 0);
                 }
-
-                // Remove if off-screen
                 if (powerUp.y > canvas.height) {
                     setTimeout(() => powerUps.splice(powerUpIndex, 1), 0);
                 }
@@ -324,45 +359,51 @@
             // Manage enemies
             enemies.forEach((enemy, enemyIndex) => {
                 enemy.update();
-
-                // Collision with player
-                if (player.x < enemy.x + enemy.width &&
-                    player.x + player.width > enemy.x &&
-                    player.y < enemy.y + enemy.height &&
-                    player.y + player.height > enemy.y) {
-                    
+                if (player.x < enemy.x + enemy.width && player.x + player.width > enemy.x && player.y < enemy.y + enemy.height && player.y + player.height > enemy.y) {
                     setTimeout(() => enemies.splice(enemyIndex, 1), 0);
                     player.lives--;
                     livesEl.innerHTML = '❤️'.repeat(Math.max(0, player.lives));
-
-                    if (player.lives <= 0) {
-                        endGame();
-                    }
+                    if (player.lives <= 0) endGame();
                 }
-
-                // Collision with projectiles
                 projectiles.forEach((projectile, projIndex) => {
                     const dist = Math.hypot(projectile.x - (enemy.x + enemy.width / 2), projectile.y - (enemy.y + enemy.height / 2));
-                    
                     if (dist - enemy.width / 2 - projectile.radius < 1) {
                         score++;
                         scoreEl.innerHTML = score;
                         setTimeout(() => {
-                            if(enemies.includes(enemy)) {
-                                enemies.splice(enemies.indexOf(enemy), 1);
-                            }
-                            if(projectiles.includes(projectile)) {
-                                projectiles.splice(projectiles.indexOf(projectile), 1);
-                            }
+                            if(enemies.includes(enemy)) enemies.splice(enemies.indexOf(enemy), 1);
+                            if(projectiles.includes(projectile)) projectiles.splice(projectiles.indexOf(projectile), 1);
                         }, 0);
                     }
                 });
-
-                // Remove if off-screen
                 if (enemy.y > canvas.height) {
                     setTimeout(() => enemies.splice(enemyIndex, 1), 0);
                 }
             });
+
+            // Manage Boss
+            if (bossActive && boss) {
+                boss.update();
+                if (boss.y + boss.height >= canvas.height) {
+                    endGame(); // Boss reached the bottom
+                    return;
+                }
+
+                projectiles.forEach((projectile, projIndex) => {
+                    if (projectile.x > boss.x && projectile.x < boss.x + boss.width && projectile.y > boss.y && projectile.y < boss.y + boss.height) {
+                        setTimeout(() => projectiles.splice(projIndex, 1), 0);
+                        boss.health--;
+
+                        if (boss.health <= 0) {
+                            score += 50; // Bonus points for defeating boss
+                            scoreEl.innerHTML = score;
+                            bossActive = false;
+                            boss = null;
+                            spawnInterval = setInterval(spawnEnemies, 1200); // Resume regular enemies
+                        }
+                    }
+                });
+            }
         }
 
         function endGame() {
@@ -371,47 +412,27 @@
             clearInterval(spawnInterval);
             clearInterval(powerUpSpawnInterval);
             clearInterval(lethalBalloonSpawnInterval);
-            clearInterval(healBalloonSpawnInterval); // Stop heal balloon spawner
+            clearInterval(healBalloonSpawnInterval);
             modalScore.innerHTML = score;
             modalEl.style.display = 'flex';
         }
 
         // --- EVENT LISTENERS ---
-        const keys = {
-            left: { pressed: false },
-            right: { pressed: false }
-        };
-
+        const keys = { left: { pressed: false }, right: { pressed: false } };
         window.addEventListener('keydown', (e) => {
             if (!gameActive) return;
             switch (e.key) {
-                case 'ArrowLeft': case 'a':
-                    keys.left.pressed = true;
-                    player.velocity.x = -player.speed;
-                    break;
-                case 'ArrowRight': case 'd':
-                    keys.right.pressed = true;
-                    player.velocity.x = player.speed;
-                    break;
-                case ' ':
-                    handleShoot();
-                    break;
+                case 'ArrowLeft': case 'a': keys.left.pressed = true; player.velocity.x = -player.speed; break;
+                case 'ArrowRight': case 'd': keys.right.pressed = true; player.velocity.x = player.speed; break;
+                case ' ': handleShoot(); break;
             }
         });
-        
         window.addEventListener('keyup', (e) => {
             switch (e.key) {
-                case 'ArrowLeft': case 'a':
-                    keys.left.pressed = false;
-                    if (!keys.right.pressed) player.velocity.x = 0;
-                    break;
-                case 'ArrowRight': case 'd':
-                    keys.right.pressed = false;
-                    if (!keys.left.pressed) player.velocity.x = 0;
-                    break;
+                case 'ArrowLeft': case 'a': keys.left.pressed = false; if (!keys.right.pressed) player.velocity.x = 0; break;
+                case 'ArrowRight': case 'd': keys.right.pressed = false; if (!keys.left.pressed) player.velocity.x = 0; break;
             }
         });
-
         function handleShoot() {
             if (!gameActive) return;
             if (player.powerUp === 'multiShot') {
@@ -422,14 +443,8 @@
                 projectiles.push(new Projectile(player.x + player.width / 2, player.y, {x: 0, y: -7}));
             }
         }
-
-        const startMoving = (direction) => {
-            if (!gameActive) return;
-            player.velocity.x = (direction === 'left') ? -player.speed : player.speed;
-        };
-
+        const startMoving = (direction) => { if (gameActive) player.velocity.x = (direction === 'left') ? -player.speed : player.speed; };
         const stopMoving = () => { player.velocity.x = 0; };
-
         moveLeftBtn.addEventListener('touchstart', () => startMoving('left'));
         moveRightBtn.addEventListener('touchstart', () => startMoving('right'));
         moveLeftBtn.addEventListener('touchend', stopMoving);
@@ -454,7 +469,6 @@
                 player.draw();
             }
         }
-
         window.addEventListener('resize', resizeCanvas);
         window.addEventListener('load', () => {
             resizeCanvas();
