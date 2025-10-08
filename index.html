@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">asdasdf
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Pirate Invaders</title>
+    <!-- We'll use the Tailwind CSS library to make things look nice and responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- A fun, pirate-y font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Pirata+One&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styles for our game */
+        body {
+            font-family: 'Pirata One', cursive;
+            background-color: #0c1428; /* Deep sea blue */
+            color: #f0f0f0; /* Off-white text */
+            overflow: hidden; /* Prevent scrolling */
+            touch-action: none; /* Disable panning and zooming on mobile */
+        }
+        canvas {
+            background-image: url('https://www.transparenttextures.com/patterns/wave-grid.png');
+            background-color: #1a2a4d; /* Darker water color */
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+        }
+        .pirate-font {
+            font-family: 'Pirata One', cursive;
+        }
+        .creepster-font {
+             font-family: 'Creepster', cursive;
+        }
+        /* Style for the on-screen mobile buttons */
+        .control-button {
+            background-color: rgba(20, 30, 60, 0.7);
+            border: 2px solid #f0f0f0;
+            color: #f0f0f0;
+            user-select: none; /* Prevent text selection on tap */
+            transition: all 0.2s ease-in-out;
+        }
+        .control-button:active {
+            background-color: rgba(255, 255, 255, 0.3);
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center h-screen m-0 p-4">
+
+    <!-- Game Title and Score -->
+    <div class="text-center mb-4">
+        <h1 class="pirate-font text-4xl md:text-6xl text-yellow-300 tracking-wider">Pirate Invaders</h1>
+        <p class="text-lg md:text-2xl">Hits: <span id="scoreEl">0</span></p>
+    </div>
+
+    <!-- The Game Canvas -->
+    <div class="relative w-full max-w-2xl aspect-[4/3] rounded-lg">
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- Game Over / Start Screen -->
+        <div id="modalEl" class="absolute inset-0 bg-black bg-opacity-70 flex-col items-center justify-center text-center hidden">
+            <h2 id="modalScore" class="creepster-font text-5xl md:text-8xl text-white">0</h2>
+            <p class="text-xl md:text-2xl text-gray-300 mb-6">Hits</p>
+            <button id="startButton" class="pirate-font text-2xl md:text-3xl bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-3 px-8 rounded-lg shadow-lg transition duration-300">Start Game</button>
+        </div>
+    </div>
+
+    <!-- On-screen controls for mobile -->
+    <div id="mobileControls" class="flex justify-between w-full max-w-2xl mt-4 lg:hidden">
+        <button id="moveLeftBtn" class="control-button text-3xl font-bold w-20 h-20 rounded-full">◀</button>
+        <button id="shootBtn" class="control-button text-2xl font-bold w-24 h-24 rounded-full">FIRE!</button>
+        <button id="moveRightBtn" class="control-button text-3xl font-bold w-20 h-20 rounded-full">▶</button>
+    </div>
+
+    <script>
+        // --- SETUP ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const scoreEl = document.getElementById('scoreEl');
+        const modalEl = document.getElementById('modalEl');
+        const modalScore = document.getElementById('modalScore');
+        const startButton = document.getElementById('startButton');
+        
+        // Mobile controls
+        const moveLeftBtn = document.getElementById('moveLeftBtn');
+        const moveRightBtn = document.getElementById('moveRightBtn');
+        const shootBtn = document.getElementById('shootBtn');
+        
+        let animationId;
+        let score = 0;
+        let gameActive = false;
+
+        // --- GAME OBJECT CLASSES ---
+
+        // Player's Ship
+        class Player {
+            constructor() {
+                this.width = 50;
+                this.height = 50;
+                this.x = (canvas.width - this.width) / 2;
+                this.y = canvas.height - this.height - 10;
+                this.speed = 7;
+                this.velocity = { x: 0 };
+                this.emoji = '🏴‍☠️';
+                this.fontSize = 45;
+            }
+
+            draw() {
+                ctx.font = `${this.fontSize}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, this.x + this.width / 2, this.y + this.height/2);
+            }
+
+            update() {
+                this.draw();
+                this.x += this.velocity.x;
+                
+                // Prevent player from going off-screen
+                if (this.x <= 0) this.x = 0;
+                if (this.x + this.width >= canvas.width) this.x = canvas.width - this.width;
+            }
+        }
+        
+        // Cannonballs shot by the player
+        class Projectile {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 5;
+                this.color = '#ffcc00'; // Gold color
+                this.velocity = { y: -7 }; // Move upwards
+            }
+            
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+            
+            update() {
+                this.draw();
+                this.y += this.velocity.y;
+            }
+        }
+        
+        // Enemy Pirate Ships
+        class Enemy {
+             constructor(x, y, velocity) {
+                this.width = 50;
+                this.height = 50;
+                this.x = x;
+                this.y = y;
+                this.velocity = velocity;
+                this.emoji = '⛵';
+                this.fontSize = 40;
+            }
+            
+            draw() {
+                ctx.font = `${this.fontSize}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, this.x + this.width / 2, this.y + this.height/2);
+            }
+            
+            update() {
+                this.draw();
+                this.y += this.velocity.y;
+            }
+        }
+        
+        // --- GAME STATE & LOGIC ---
+        let player;
+        let projectiles;
+        let enemies;
+        let spawnInterval;
+
+        // Initialize or reset the game state
+        function init() {
+            gameActive = true;
+            player = new Player();
+            projectiles = [];
+            enemies = [];
+            score = 0;
+            scoreEl.innerHTML = 0;
+            modalScore.innerHTML = 0;
+            modalEl.style.display = 'none';
+
+            // Clear any existing spawn interval
+            if (spawnInterval) clearInterval(spawnInterval);
+            // Start spawning enemies
+            spawnInterval = setInterval(spawnEnemies, 1200);
+        }
+
+        // Function to create new enemies
+        function spawnEnemies() {
+            const x = Math.random() * (canvas.width - 50);
+            const y = -50; // Start just above the screen
+            const speed = 1 + Math.random(); // Random speed
+            const velocity = { y: speed };
+            
+            enemies.push(new Enemy(x, y, velocity));
+        }
+        
+        // The main game loop
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear the screen
+            
+            player.update();
+            
+            // Update and manage projectiles
+            projectiles.forEach((projectile, projIndex) => {
+                projectile.update();
+                
+                // Remove projectiles that go off-screen
+                if (projectile.y + projectile.radius < 0) {
+                    setTimeout(() => projectiles.splice(projIndex, 1), 0);
+                }
+            });
+
+            // Update and manage enemies
+            enemies.forEach((enemy, enemyIndex) => {
+                enemy.update();
+
+                // Check for collision with player (Game Over)
+                const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                if (distPlayer - enemy.width / 2 - player.width / 2 < 1) {
+                    endGame();
+                }
+
+                // Check for collision with projectiles
+                projectiles.forEach((projectile, projIndex) => {
+                    const dist = Math.hypot(projectile.x - (enemy.x + enemy.width / 2), projectile.y - (enemy.y + enemy.height / 2));
+                    
+                    if (dist - enemy.width / 2 - projectile.radius < 1) {
+                        // HIT!
+                        score++;
+                        scoreEl.innerHTML = score;
+                        
+                        // Remove enemy and projectile
+                        setTimeout(() => {
+                            enemies.splice(enemyIndex, 1);
+                            projectiles.splice(projIndex, 1);
+                        }, 0);
+                    }
+                });
+
+                // Remove enemies that go off-screen
+                if (enemy.y > canvas.height) {
+                    setTimeout(() => enemies.splice(enemyIndex, 1), 0);
+                }
+            });
+        }
+
+        function endGame() {
+            gameActive = false;
+            cancelAnimationFrame(animationId);
+            clearInterval(spawnInterval); // Stop new enemies
+            modalScore.innerHTML = score;
+            modalEl.style.display = 'flex';
+        }
+
+        // --- EVENT LISTENERS ---
+
+        // Keyboard controls
+        const keys = {
+            left: { pressed: false },
+            right: { pressed: false }
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+            switch (e.key) {
+                case 'ArrowLeft':
+                case 'a':
+                    keys.left.pressed = true;
+                    player.velocity.x = -player.speed;
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                    keys.right.pressed = true;
+                    player.velocity.x = player.speed;
+                    break;
+                case ' ': // Space bar
+                    projectiles.push(new Projectile(player.x + player.width / 2, player.y));
+                    break;
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            switch (e.key) {
+                case 'ArrowLeft':
+                case 'a':
+                    keys.left.pressed = false;
+                    if (!keys.right.pressed) player.velocity.x = 0;
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                    keys.right.pressed = false;
+                    if (!keys.left.pressed) player.velocity.x = 0;
+                    break;
+            }
+        });
+
+        // Mobile touch controls
+        let leftInterval, rightInterval;
+        const startMoving = (direction) => {
+            if (!gameActive) return;
+            if (direction === 'left') {
+                 player.velocity.x = -player.speed;
+            } else {
+                 player.velocity.x = player.speed;
+            }
+        };
+
+        const stopMoving = () => {
+             player.velocity.x = 0;
+        };
+
+        moveLeftBtn.addEventListener('touchstart', () => startMoving('left'));
+        moveRightBtn.addEventListener('touchstart', () => startMoving('right'));
+        moveLeftBtn.addEventListener('touchend', stopMoving);
+        moveRightBtn.addEventListener('touchend', stopMoving);
+        moveLeftBtn.addEventListener('touchcancel', stopMoving);
+        moveRightBtn.addEventListener('touchcancel', stopMoving);
+        
+        shootBtn.addEventListener('touchstart', () => {
+            if (!gameActive) return;
+            projectiles.push(new Projectile(player.x + player.width / 2, player.y));
+        });
+
+        // Start button
+        startButton.addEventListener('click', () => {
+            init();
+            animate();
+        });
+
+        // --- RESIZING ---
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const size = Math.min(container.clientWidth, container.clientHeight * (4/3));
+            canvas.width = size;
+            canvas.height = size * (3/4);
+            
+            // Restart game if it was active to adjust object positions
+            if(gameActive) {
+                endGame();
+                modalScore.innerHTML = 'Resized!';
+            } else if (player) {
+                // If game is not active but has started before, re-center player
+                player.x = (canvas.width - player.width) / 2;
+                player.y = canvas.height - player.height - 10;
+                ctx.clearRect(0,0,canvas.width, canvas.height);
+                player.draw();
+            }
+        }
+
+        // Initial setup
+        window.addEventListener('resize', resizeCanvas);
+        // Set the initial state on page load
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            modalScore.innerHTML = 'Ready?';
+            modalEl.style.display = 'flex';
+        });
+
+    </script>
+</body>
+</html>
