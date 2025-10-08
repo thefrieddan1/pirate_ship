@@ -45,12 +45,18 @@
 </head>
 <body class="flex flex-col items-center justify-center h-screen m-0 p-4">
 
-    <!-- Game Title and Score --><div class="text-center mb-4">
+    <!-- Game Title and Score --><div class="text-center mb-2">
         <h1 class="pirate-font text-4xl md:text-6xl text-yellow-300 tracking-wider">Pirate Invaders</h1>
-        <div class="flex justify-center items-center space-x-8">
+        <div class="flex justify-center items-center space-x-8 mt-2">
             <p class="text-lg md:text-2xl">Hits: <span id="scoreEl">0</span></p>
             <p class="text-lg md:text-2xl">Lives: <span id="livesEl"></span></p>
         </div>
+    </div>
+
+    <!-- Legend --><div class="flex justify-center items-center space-x-4 md:space-x-6 mb-2 text-sm md:text-base">
+        <span>⚫ = Lethal</span>
+        <span>🎈 = Special Weapon</span>
+        <span>🔵 = +1 Life</span>
     </div>
 
     <!-- The Game Canvas --><div class="relative w-full max-w-2xl aspect-[4/3] rounded-lg">
