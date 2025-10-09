@@ -107,8 +107,8 @@
         // Player's Ship
         class Player {
             constructor() {
-                this.width = 120; // Smaller width
-                this.height = 120; // Smaller height
+                this.width = 80; // Smaller width
+                this.height = 80; // Smaller height
                 this.x = (canvas.width - this.width) / 2;
                 this.y = canvas.height - this.height - 10;
                 this.speed = 7;
@@ -162,20 +162,19 @@
         // Enemy Pirate Ships
         class Enemy {
              constructor(x, y, velocity) {
-                this.width = 50;
-                this.height = 50;
+                this.width = 80;
+                this.height = 80;
                 this.x = x;
                 this.y = y;
                 this.velocity = velocity;
-                this.emoji = '🚤';
+                // this.emoji = '🚤';
                 this.fontSize = 40;
+                this.image = new Image()
+                this.image.src = 'images/enemy_ship.png'
             }
             
             draw() {
-                ctx.font = `${this.fontSize}px Arial`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(this.emoji, this.x + this.width / 2, this.y + this.height/2);
+                ctx.drawImage(this.image, this.x, this.y, this.width, this.height);    
             }
             
             update() {
