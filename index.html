@@ -107,14 +107,14 @@
         // Player's Ship
         class Player {
             constructor() {
-                this.width = 40; // Smaller width
-                this.height = 40; // Smaller height
+                this.width = 20; // Smaller width
+                this.height = 20; // Smaller height
                 this.x = (canvas.width - this.width) / 2;
                 this.y = canvas.height - this.height - 10;
                 this.speed = 7;
                 this.velocity = { x: 0 };
                 // this.emoji = '🛥️'; // New, smaller, black boat icon
-                this.fontSize = 35; // Adjusted font size for smaller icon
+                // this.fontSize = 35; // Adjusted font size for smaller icon
                 this.powerUp = null;
                 this.lives = 3; // Player starts with 3 lives
                 this.image = new Image();
@@ -162,13 +162,13 @@
         // Enemy Pirate Ships
         class Enemy {
              constructor(x, y, velocity) {
-                this.width = 40;
-                this.height = 40;
+                this.width = 20;
+                this.height = 20;
                 this.x = x;
                 this.y = y;
                 this.velocity = velocity;
                 // this.emoji = '🚤';
-                this.fontSize = 40;
+                // this.fontSize = 40;
                 this.image = new Image()
                 this.image.src = 'images/enemy_ship.png'
             }
