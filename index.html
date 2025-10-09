@@ -59,7 +59,7 @@
         <span>🔵 = +1 Life</span>
     </div>
 
-    <!-- The Game Canvas --><div class="relative w-full max-w-2xl aspect-[4/3] rounded-lg">
+    <!-- The Game Canvas --><div class="relative w-full max-w-2xl aspect-[3/4] rounded-lg">
         <canvas id="gameCanvas"></canvas>
         
         <!-- Game Over / Start Screen --><div id="modalEl" class="absolute inset-0 bg-black bg-opacity-70 flex-col items-center justify-center text-center hidden">
@@ -94,6 +94,10 @@
         let animationId;
         let score = 0;
         let gameActive = false;
+
+        // Enemy speed bounds (tune here)
+        const ENEMY_SPEED_MIN = 0.3; // slower minimum speed
+        const ENEMY_SPEED_MAX = 0.7; // capped maximum speed
 
         // --- GAME OBJECT CLASSES ---
 
@@ -292,7 +296,7 @@
             if (!gameActive) return;
             const x = Math.random() * (canvas.width - 50);
             const y = -50;
-            const speed = 1 + Math.random();
+            const speed = ENEMY_SPEED_MIN + Math.random() * (ENEMY_SPEED_MAX - ENEMY_SPEED_MIN);
             enemies.push(new Enemy(x, y, { y: speed }));
         }
 
@@ -456,9 +460,9 @@
 
         function resizeCanvas() {
             const container = canvas.parentElement;
-            const size = Math.min(container.clientWidth, container.clientHeight * (4/3));
+            const size = Math.min(container.clientWidth, container.clientHeight * (3/4));
             canvas.width = size;
-            canvas.height = size * (3/4);
+            canvas.height = size * (4/3);
             if(gameActive) {
                 endGame();
                 modalScore.innerHTML = 'Resized!';
