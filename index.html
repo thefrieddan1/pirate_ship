@@ -107,23 +107,22 @@
         // Player's Ship
         class Player {
             constructor() {
-                this.width = 40; // Smaller width
-                this.height = 40; // Smaller height
+                this.width = 120; // Smaller width
+                this.height = 120; // Smaller height
                 this.x = (canvas.width - this.width) / 2;
                 this.y = canvas.height - this.height - 10;
                 this.speed = 7;
                 this.velocity = { x: 0 };
-                this.emoji = '🛥️'; // New, smaller, black boat icon
+                // this.emoji = '🛥️'; // New, smaller, black boat icon
                 this.fontSize = 35; // Adjusted font size for smaller icon
                 this.powerUp = null;
                 this.lives = 3; // Player starts with 3 lives
+                this.image = new Image();
+                this.image.src = 'images/player_ship.png';
             }
 
             draw() {
-                ctx.font = `${this.fontSize}px Arial`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(this.emoji, this.x + this.width / 2, this.y + this.height/2);
+                ctx.drawImage(this.image, this.x, this.y, this.width, this.height);
             }
 
             update() {
