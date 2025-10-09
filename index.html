@@ -18,10 +18,13 @@
             touch-action: none; /* Disable panning and zooming on mobile */
         }
         canvas {
-            background-image: url('https://www.transparenttextures.com/patterns/wave-grid.png');
+            background-image: url('images/bg_palms.png');
             background-color: #1a2a4d; /* Darker water color */
             border-radius: 0.5rem;
             box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
         }
         .pirate-font {
             font-family: 'Pirata One', cursive;
@@ -59,7 +62,7 @@
         <span>🔵 = +1 Life</span>
     </div>
 
-    <!-- The Game Canvas --><div class="relative w-full max-w-2xl aspect-[3/4] rounded-lg">
+    <!-- The Game Canvas --><div class="relative w-full max-w-2xl aspect-[16/10] rounded-lg">
         <canvas id="gameCanvas"></canvas>
         
         <!-- Game Over / Start Screen --><div id="modalEl" class="absolute inset-0 bg-black bg-opacity-70 flex-col items-center justify-center text-center hidden">
@@ -460,9 +463,9 @@
 
         function resizeCanvas() {
             const container = canvas.parentElement;
-            const size = Math.min(container.clientWidth, container.clientHeight * (3/4));
+            const size = Math.min(container.clientWidth, container.clientHeight * (16/10));
             canvas.width = size;
-            canvas.height = size * (4/3);
+            canvas.height = size * (10/16);
             if(gameActive) {
                 endGame();
                 modalScore.innerHTML = 'Resized!';
